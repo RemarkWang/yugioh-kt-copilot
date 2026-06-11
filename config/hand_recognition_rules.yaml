@@ -1,0 +1,182 @@
+schema_version: "1.0"
+stage: 0
+name: hand_recognition_rules
+deck: 杀手级调整曲
+purpose: >
+  KT Copilot Stage 0 的卡片分类规则与四步流水线规则。
+  仅识别手牌结构，不推荐路线 / 不判终场 / 不处理对方手坑。
+data_source: 593 局先攻标注的模仿学习统计
+
+# ══════════════════════════════════════════════
+# A. 卡片静态分类表（card → class）
+# ══════════════════════════════════════════════
+
+# ── engine：KT 本家 + 启动魔法 ─────────────────
+engine_cards:
+
+  starters:               # 能独立启动；starter_score 来自首动率(主)+在手avg终端(辅)
+    同调超车:               {tier: S, starter_score: 0.95, first_action_rate: 0.697, avg_terminal: 2.39}
+    杀手级调整曲·唱片师:      {tier: A, starter_score: 0.85, first_action_rate: 0.507, avg_terminal: 2.35}
+    杀手级调整曲·旋钮手:      {tier: A, starter_score: 0.80, first_action_rate: 0.465, avg_terminal: 2.29}
+    杀手级调整曲·提示员:      {tier: A, starter_score: 0.78, first_action_rate: 0.401, avg_terminal: 2.26, note: "同时是系统外 bridge"}
+    杀手级调整曲·混音手:      {tier: B, starter_score: 0.70, first_action_rate: 0.315, avg_terminal: 2.35}
+    杀手级调整曲同调:        {tier: B, starter_score: 0.65, first_action_rate: 0.234, avg_terminal: 2.35}
+    杀手级调整曲播放列表:     {tier: B, starter_score: 0.60, first_action_rate: 0.143, avg_terminal: 3.00, note: "样本小(n=7)，低置信"}
+
+  supports:               # 帮助展开但通常非首动
+    点唱机酒吧"杀手级调整曲":  {role: extra_ns,        note: "在手时avg终端2.67(最高)，强放大器；首动率仅12.5%"}
+    杀手级调整曲·削波手:      {role: material_banish, note: "首动率0%；纯Lv2素材 + GY除外干扰"}
+
+# ── non-engine ─────────────────────────────────
+non_engine_cards:
+
+  handtraps:
+    效果遮蒙者:        {dual_use: true,  note: "Lv1调整；可作γ路线/系统外素材"}
+    调和之天救龙:      {dual_use: true,  note: "调整；可经提示员当素材"}
+    灰流丽:           {dual_use: true,  note: "Lv3调整；护航+系统外素材双用"}
+    幽鬼兔:           {dual_use: true,  note: "Lv3调整；同灰流丽"}
+    屋敷童:           {dual_use: true,  note: "Lv3调整；同灰流丽"}
+    增殖的G:          {dual_use: false}
+    无限泡影:         {dual_use: false}
+    小丑与锁鸟:        {dual_use: false}
+    欢聚友伴·茸茸长尾山雀: {dual_use: false}
+    欢聚友伴·抖抖海月水母: {dual_use: false}
+    应战的G:          {dual_use: false}
+    增殖的栗子球！:     {dual_use: false}
+    PSY骨架装备·γ:     {dual_use: true,  note: "对方主阶段negate；γ路线桥接"}
+    朔夜时雨:         {dual_use: false}
+
+  protections:
+    - 神之宣告
+    - 神之警告
+    - 神之密告
+    - 神之通告
+    - 墓穴的指名者
+    - 抹杀之指名者
+    - 禁止令
+    - 次元障壁
+    - 落胤与圣女        # 破坏对方表侧/盖牌，护航性
+
+  generic_supports:
+    - 强欲而贪欲之壶
+    - 金满而谦虚之壶
+    - 三战之才
+    - 伍世坏净心
+    - 自然蔷薇鞭        # 维萨斯路线非KT素材(Lv4)，罕见；无对应路线时近 brick
+
+  board_breakers:           # 先攻T1价值低，low_value_first=true
+    - 圣王的粉碎
+    - 深渊之兽 玛格巨龙
+    - 雷击坏兽 雷鸣龙王
+    - 拮抗勝負
+    - 守墓的监视者
+    - 重力崩坏
+
+  psy_route_pieces:         # 无γ时近 brick，归 generic_support
+    - PSY骨架驱动者
+    - PSY骨架装备·δ
+
+# 静态属性集（供 brick/flag 判定）
+attributes:
+  needs_normal_summon:      # 占用通常召唤权的怪（复数时易冲突）
+    - 杀手级调整曲·混音手
+    - 杀手级调整曲·削波手
+    - 杀手级调整曲·唱片师
+    - 杀手级调整曲·提示员
+    - 杀手级调整曲·旋钮手
+  extra_ns_sources:
+    - 点唱机酒吧"杀手级调整曲"
+    - 杀手级调整曲·旋钮手     # ①效果授予追加通召
+  bridge_cards:
+    - 杀手级调整曲·提示员
+  dual_use_pool:
+    - 效果遮蒙者
+    - 调和之天救龙
+    - 灰流丽
+    - 幽鬼兔
+    - 屋敷童
+    - PSY骨架装备·γ
+
+# ══════════════════════════════════════════════
+# B. 四步流水线规则（优先级由高到低）
+# ══════════════════════════════════════════════
+
+pipeline:
+
+  # ── Step 1：engine / non-engine ──────────────
+  - id: S1
+    step: 1
+    rule: >
+      对每张手牌：命中 engine_cards(starters∪supports) → engine；
+      否则 → non-engine。
+      命中 dual_use_pool 的牌归 non-engine，但加入 flags.dual_use_cards。
+
+  # ── Step 2：engine 内部 ──────────────────────
+  - id: S2a
+    step: 2
+    rule: "engine 牌命中 engine_cards.starters → 子类 starter，附 tier/score/统计值。"
+  - id: S2b
+    step: 2
+    rule: "engine 牌命中 engine_cards.supports → 子类 support，附 role。"
+  - id: S2c-brick-dupns
+    step: 2
+    priority: high
+    rule: >
+      brick 判定①：手中 needs_normal_summon 的怪出现 2+ 张，
+      且 flags.has_extra_ns_source == false →
+      第 2 张起标 brick，reason=duplicate_ns_conflict。
+      （有 extra_ns_source 时不标，因可多次通召）
+  - id: S2c-brick-isolated
+    step: 2
+    rule: >
+      brick 判定②：engine 牌全为 support（无任何 starter）→
+      孤立 support 标 brick，reason=isolated_material。
+  - id: S2c-brick-bridgeless
+    step: 2
+    rule: >
+      brick 判定③（engine 维度）：系统外素材怪在手，但 flags.has_bridge==false
+      且无其它召唤手段 → 标 engine-brick，reason=bridgeless_outsider。
+      注：该牌的 non-engine(handtrap) 身份不受影响。
+
+  # ── Step 3：non-engine 内部 ──────────────────
+  - id: S3a
+    step: 3
+    rule: "命中 non_engine_cards.handtraps → handtrap，写 dual_use 字段。"
+  - id: S3b
+    step: 3
+    rule: "命中 non_engine_cards.protections → protection。"
+  - id: S3c
+    step: 3
+    rule: "命中 non_engine_cards.generic_supports 或 psy_route_pieces → generic_support。"
+  - id: S3d
+    step: 3
+    rule: "命中 non_engine_cards.board_breakers → board_breaker，low_value_first=true。"
+  - id: S3e-unknown
+    step: 3
+    rule: "未命中任何静态表 → 归 generic_support，附 note='未分类'（保守，不臆测）。"
+
+  # ── Step 4：生成 hand_profile ────────────────
+  - id: S4-counts
+    step: 4
+    rule: "汇总各子类计数；starter_count 为下游最关键指标。"
+  - id: S4-flags
+    step: 4
+    rule: >
+      has_extra_ns_source = 手牌 ∩ extra_ns_sources ≠ ∅；
+      has_bridge = 提示员 ∈ 手牌；
+      dual_use_cards / duplicate_cards 按手牌实际填充。
+  - id: S4-density
+    step: 4
+    rule: >
+      starter_density：starter_count>=3→rich / ==2→normal / ==1→thin / ==0→starterless。
+      ★ 纯结构标签，不评强弱、不荐路线、不判过坑。
+
+# ══════════════════════════════════════════════
+# C. 边界约束（硬性）
+# ══════════════════════════════════════════════
+constraints:
+  - Stage 0 不推荐展开路线
+  - Stage 0 不判断最终终场
+  - Stage 0 不处理对方手坑 / 不做博弈
+  - Stage 0 不做隐藏信息推断（只看本方 5 张开手 + 静态卡表）
+  - brick 是相对当前手牌组合的判断，须给出 reason，不下"石头手"终论

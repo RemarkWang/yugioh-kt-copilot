@@ -1,0 +1,49 @@
+# Python
+__pycache__/
+*.py[cod]
+*.so
+build/
+dist/
+*.egg-info/
+.eggs/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+.DS_Store
+
+# Local data and models (not for distribution)
+data/
+training_runs/
+sl_policy_runs/
+alphakt_kb/
+*.jsonl
+*.csv
+*.pkl
+*.h5
+*.pt
+*.bin
+
+# Card database (copyrighted)
+*.cdb
+
+# Replay files (personal game data)
+*.yrp
+*.yrp1
+*.yrp2
+*.yrp3d
+
+# OCG engine libraries
+*.dylib
+*.bundle
+*.so.*
+
+# Logs
+*.log
+logs/

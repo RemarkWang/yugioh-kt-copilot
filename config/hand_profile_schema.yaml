@@ -1,0 +1,152 @@
+schema_version: "1.0"
+stage: 0
+name: hand_profile
+deck: 杀手级调整曲
+purpose: >
+  KT Copilot Stage 0 输出。仅描述先攻开手的【结构】，
+  不推荐路线、不判断终场、不处理对方手坑、不做隐藏信息推断。
+data_source: kt_split 593 局先攻标注 + KT对局数据集.csv player0_opening_hand
+
+# ──────────────────────────────────────────────
+# hand_profile 字段定义
+# ──────────────────────────────────────────────
+fields:
+
+  game_id:
+    type: string
+    desc: "局 ID（可选，单卡识别时为空）"
+
+  raw_hand:
+    type: list[string]
+    desc: "原始 5 张开手卡名"
+
+  # ── engine 分类结果（Step 2）─────────────────
+  engine:
+    type: object
+    properties:
+      starters:
+        type: list[object]
+        desc: "能独立启动展开的 engine 牌"
+        item_properties:
+          card: {type: string}
+          tier: {type: string, enum: [S, A, B]}
+          starter_score: {type: float, range: [0.0, 1.0], desc: "模仿学习首动率为主"}
+          first_action_rate: {type: float, desc: "P(本局首动|在手)，统计值"}
+          avg_terminal_when_held: {type: float, desc: "在手时该局平均终端数，统计值"}
+      supports:
+        type: list[object]
+        desc: "帮助展开但通常非首动的 engine 牌"
+        item_properties:
+          card: {type: string}
+          role: {type: string, desc: "如 extra_ns / material / banish"}
+      bricks:
+        type: list[object]
+        desc: "当前手牌结构下暂时无法发挥的 engine 牌"
+        item_properties:
+          card: {type: string}
+          reason:
+            type: string
+            enum:
+              - duplicate_ns_conflict   # 复数同名 NS 点冲突，无追加通召源
+              - isolated_material       # 孤立素材，无 starter 启动
+              - bridgeless_outsider     # 系统外素材但无提示员 bridge
+            desc: "brick 成因（结构性，随手牌变化）"
+
+  # ── non-engine 分类结果（Step 3）─────────────
+  non_engine:
+    type: object
+    properties:
+      handtraps:
+        type: list[object]
+        item_properties:
+          card: {type: string}
+          dual_use: {type: bool, desc: "是否可经提示员当系统外素材"}
+      protections:
+        type: list[string]
+        desc: "护航/反制类（墓穴指名者/神宣/禁止令 等）"
+      generic_supports:
+        type: list[string]
+        desc: "泛用增值（壶类/三战 等）"
+      board_breakers:
+        type: list[object]
+        item_properties:
+          card: {type: string}
+          low_value_first: {type: bool, desc: "先攻T1价值低，恒为 true"}
+
+  # ── 计数（Step 4）────────────────────────────
+  counts:
+    type: object
+    properties:
+      engine_count:      {type: int}
+      non_engine_count:  {type: int}
+      starter_count:     {type: int, desc: "下游最关键指标"}
+      support_count:     {type: int}
+      brick_count:       {type: int}
+      handtrap_count:    {type: int}
+      protection_count:  {type: int}
+
+  # ── 标志位（Step 4）──────────────────────────
+  flags:
+    type: object
+    properties:
+      has_extra_ns_source:
+        type: bool
+        desc: "点唱机酒吧 或 旋钮手 在手（可多次通召）"
+      has_bridge:
+        type: bool
+        desc: "提示员 在手（系统外素材唯一接入点）"
+      dual_use_cards:
+        type: list[string]
+        desc: "双用牌（手坑/护航 ∩ 系统外素材）：灰流丽/幽鬼兔/屋敷童/调和之天救龙/效果遮蒙者/PSY-γ"
+      duplicate_cards:
+        type: list[object]
+        item_properties:
+          card:  {type: string}
+          count: {type: int}
+
+  # ── 结构描述符（Step 4）──────────────────────
+  starter_density:
+    type: string
+    enum: [rich, normal, thin, starterless]
+    desc: >
+      纯结构标签，仅描述"有几个启动点"。
+      rich: starter_count>=3 / normal: =2 / thin: =1 / starterless: =0。
+      ★ 不是强弱评级，不是路线建议，不代表能否过手坑。
+
+# ──────────────────────────────────────────────
+# 不输出的内容（边界约束）
+# ──────────────────────────────────────────────
+explicitly_excluded:
+  - 展开路线推荐（route / combo line）
+  - 最终终场预测（end_board）
+  - 对方手坑处理 / 博弈
+  - 胜率 / 强弱总评
+  - 任何依赖后续事件或对方场面的推断
+
+# ──────────────────────────────────────────────
+# 输出样例
+# ──────────────────────────────────────────────
+example:
+  game_id: "8b5b49b027e910ce-1"
+  raw_hand: [杀手级调整曲同调, 杀手级调整曲·混音手, 杀手级调整曲·削波手, 点唱机酒吧"杀手级调整曲", 杀手级调整曲·提示员]
+  engine:
+    starters:
+      - {card: 杀手级调整曲·提示员, tier: A, starter_score: 0.78, first_action_rate: 0.401, avg_terminal_when_held: 2.26}
+      - {card: 杀手级调整曲·混音手, tier: B, starter_score: 0.70, first_action_rate: 0.315, avg_terminal_when_held: 2.35}
+      - {card: 杀手级调整曲同调,   tier: B, starter_score: 0.65, first_action_rate: 0.234, avg_terminal_when_held: 2.35}
+    supports:
+      - {card: 点唱机酒吧"杀手级调整曲", role: extra_ns}
+      - {card: 杀手级调整曲·削波手,      role: material_banish}
+    bricks: []
+  non_engine:
+    handtraps: []
+    protections: []
+    generic_supports: []
+    board_breakers: []
+  counts: {engine_count: 5, non_engine_count: 0, starter_count: 3, support_count: 2, brick_count: 0, handtrap_count: 0, protection_count: 0}
+  flags:
+    has_extra_ns_source: true
+    has_bridge: true
+    dual_use_cards: []
+    duplicate_cards: []
+  starter_density: rich
